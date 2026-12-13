@@ -1,0 +1,65 @@
+name: Synthetic watchdog pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/synthetic-watchdog.yml']
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: synthetic-watchdog-pilot
+  cancel-in-progress: false
+jobs:
+  stage_one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      ready: ${{ steps.marker.outputs.ready }}
+    steps:
+      - id: marker
+        run: |
+          printf 'ready=synthetic-stage-one\n' >> "$GITHUB_OUTPUT"
+          printf 'PASS stage-one run=%s\n' "$GITHUB_RUN_ID"
+  normal_stage_two:
+    needs: stage_one
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      MARKER: ${{ needs.stage_one.outputs.ready }}
+    steps:
+      - run: |
+          test "$MARKER" = synthetic-stage-one
+          printf 'PASS normal-stage-two run=%s\n' "$GITHUB_RUN_ID"
+  stopped_stage_two:
+    needs: stage_one
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Demonstrate deliberate synthetic interruption
+        run: |
+          printf 'EXPECTED INTERRUPTION synthetic-stage-two run=%s\n' "$GITHUB_RUN_ID"
+          exit 31
+  recover_stage_two:
+    needs: [stage_one, stopped_stage_two]
+    if: ${{ !cancelled() && needs.stage_one.result == 'success' && needs.stopped_stage_two.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      MARKER: ${{ needs.stage_one.outputs.ready }}
+    steps:
+      - run: |
+          test "$MARKER" = synthetic-stage-one
+          printf 'PASS recovery-stage-two-only run=%s\n' "$GITHUB_RUN_ID"
+  verdict:
+    needs: [stage_one, normal_stage_two, stopped_stage_two, recover_stage_two]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      ONE: ${{ needs.stage_one.result }}
+      NORMAL: ${{ needs.normal_stage_two.result }}
+      STOP: ${{ needs.stopped_stage_two.result }}
+      RECOVERY: ${{ needs.recover_stage_two.result }}
+    steps:
+      - run: |
+          test "$ONE/$NORMAL/$STOP/$RECOVERY" = success/success/failure/success
+          printf 'PASS expected-interruption-and-recovery run=%s\n' "$GITHUB_RUN_ID"
