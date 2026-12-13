@@ -9,7 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: End this synthetic run deliberately
-        run: |
-          echo 'Synthetic checkpoint reached; stop before stage two.'
-          exit 31
+      - name: Deliberately silent synthetic step
+        timeout-minutes: 1
+        run: sleep 600
