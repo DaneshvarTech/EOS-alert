@@ -1,4 +1,5 @@
 name: Synthetic watchdog pilot
+run-name: Synthetic two-stage recovery probe
 on:
   push:
     branches: [main]
