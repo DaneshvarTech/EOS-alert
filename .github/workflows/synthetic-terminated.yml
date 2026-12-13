@@ -1,0 +1,15 @@
+name: Synthetic terminated run
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/synthetic-terminated.yml']
+permissions: {}
+jobs:
+  synthetic_checkpoint_then_stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: End this synthetic run deliberately
+        run: |
+          echo 'Synthetic checkpoint reached; stop before stage two.'
+          exit 31
